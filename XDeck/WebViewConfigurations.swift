@@ -141,6 +141,8 @@ struct WebViewConfigurations {
         style.type = 'text/css';
         style.innerHTML = "header { display: none !important; }";
         document.querySelector('head').appendChild(style);
+
+        \(hideBottomBar)
         """
 
     private static let clickForYouTab: String = """
@@ -184,6 +186,30 @@ struct WebViewConfigurations {
             observer.observe(document.body, { childList: true, subtree: true });
         }
         """
+
+    // In narrow columns X's newer web UI shows a horizontal bottom bar (the side menu stays)
+    private static let hideBottomBar: String = """
+        (() => {
+            new MutationObserver(() => document.querySelectorAll('nav').forEach((nav) => {
+                if (nav.querySelector('[data-testid^="AppTabBar_"]')) return; // older web UI: leave it alone
+                const box = nav.getBoundingClientRect();
+                if (box.width <= box.height * 2 || !nav.querySelector('a[href="/home"]') || !nav.querySelector('a[href="/notifications"]')) return;
+                const bar = getComputedStyle(nav.parentElement).position === 'sticky' ? nav.parentElement : nav;
+                bar.style.setProperty('display', 'none', 'important');
+            })).observe(document.documentElement, { childList: true, subtree: true });
+
+            // chat lives in a shadow DOM and keeps 68px free for that bar
+            if (/^[/](i[/]chat|messages)/.test(location.pathname)) setInterval(() => {
+                if (innerWidth >= 700) return;
+                document.querySelectorAll('*').forEach((host) => {
+                    if (!host.shadowRoot || host.shadowRoot.getElementById('xdeck-chat')) return;
+                    const style = host.shadowRoot.appendChild(document.createElement('style'));
+                    style.id = 'xdeck-chat';
+                    style.textContent = '[style*="padding-bottom: 68px"] { padding-bottom: 0 !important; }';
+                });
+            }, 1000);
+        })();
+    """
 
     private static let getElementsByXPath: String = """
         function getElementsByXPath(xpath, parent) {
