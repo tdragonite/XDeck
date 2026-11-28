@@ -89,7 +89,13 @@ struct WebViewConfigurations {
     """
 
     private static let findUserName: String = """
-        waitForElement("a[aria-label='Profile'], a[data-testid='AppTabBar_Profile_Link']", 0, (element) => {
+        const profileLink = "a[aria-label='Profile'], a[data-testid='AppTabBar_Profile_Link']";
+        const sendUserName = (userName) => {
+            const message = JSON.stringify({ type: "userName", body: userName });
+            webkit.messageHandlers.\(Self.handlerName).postMessage(message);
+        };
+
+        waitForElement(profileLink, 0, (element) => {
             const href = element.getAttribute('href') || element.href || '';
             let userName = null;
             try {
@@ -98,9 +104,17 @@ struct WebViewConfigurations {
                 userName = segments[0] || null;
             } catch (_) {}
             if (userName) {
-                const message = JSON.stringify({ type: "userName", body: userName });
-                webkit.messageHandlers.\(Self.handlerName).postMessage(message);
+                sendUserName(userName);
             }
+        });
+
+        // X's newer web UI has no data-testid and the aria-label is translated: find the profile link by its href
+        waitForElement("nav:has(a[href='/notifications']) a[href='/home']", 0, (home) => {
+            if (document.querySelector(profileLink)) return;
+            const sections = /^\\/(home|explore|notifications|messages|search|settings|compose|bookmarks|jobs|lists|communities|premium)$/;
+            const link = [...home.closest('nav').querySelectorAll('a[href]')]
+                .find((a) => /^\\/\\w{1,15}$/.test(a.getAttribute('href')) && !sections.test(a.getAttribute('href')));
+            if (link) sendUserName(link.getAttribute('href').slice(1));
         });
     """
 
