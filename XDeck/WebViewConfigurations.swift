@@ -237,6 +237,29 @@ struct WebViewConfigurations {
               cell.style.display = "none";
             }
           });
+
+          if (!cells.length && location.pathname === '/home') hideTimelineAds();
+        }
+
+        // X's newer web UI has no cellInnerDiv: there, regular posts link to their own address and ads don't
+        function hideTimelineAds() {
+          if (!document.getElementById('xdeck-ads')) {
+            const style = document.head.appendChild(document.createElement('style'));
+            style.id = 'xdeck-ads';
+            // collapsed, not display:none, because the list is virtualized
+            style.textContent = '[data-xdeck-ad] { height: 1px !important; min-height: 0 !important; overflow: hidden !important; padding: 0 !important; border: 0 !important; visibility: hidden !important; }';
+          }
+          const posts = [...document.querySelectorAll('article')].filter((a) => !a.parentElement.closest('article'));
+          // a regular post has a link to its own address (data-href), an ad doesn't; unknown posts stay visible
+          const ownLink = posts.map((post) => {
+            const own = (post.closest('[data-href]') || post.querySelector('[data-href]'))?.getAttribute('data-href');
+            return own ? [...post.querySelectorAll('a[href]')].some((a) => a.getAttribute('href') === own) : null;
+          });
+          posts.forEach((post, i) => {
+            const cell = post.closest('li');
+            (cell ? cell.firstElementChild : post).toggleAttribute('data-xdeck-ad',
+              Boolean(ownLink.includes(true) && ownLink[i] === false && post.textContent.trim()));
+          });
         }
 
         if (!window.hideAdsMutationObserver) {
@@ -263,6 +286,7 @@ struct WebViewConfigurations {
             window.hideAdsMutationObserver.disconnect();
             window.hideAdsMutationObserver = null;
           }
+          document.querySelectorAll('[data-xdeck-ad]').forEach((el) => el.removeAttribute('data-xdeck-ad'));
 
           const cells = document.querySelectorAll('div[data-testid="cellInnerDiv"]');
           cells.forEach((cell) => {
